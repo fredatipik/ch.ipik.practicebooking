@@ -17,6 +17,7 @@ class TemplateService {
   public const CONFIRMATION_THERAPIST = 'confirmation_therapist';
   public const REMINDER_CLIENT        = 'reminder_client';
   public const CANCELLATION           = 'cancellation';
+  public const VALIDATION_THERAPIST   = 'validation_therapist';
 
   /**
    * Définition des modèles livrés avec l'extension.
@@ -30,13 +31,18 @@ class TemplateService {
       ],
       self::CONFIRMATION_THERAPIST => [
         'title'   => 'Booking — Nouveau rendez-vous (intervenant·e)',
-        'subject' => 'New appointment — {booking.date} at {booking.time}',
+        'subject' => 'Nouveau rendez-vous — {booking.date} à {booking.time}',
         'html'    => self::htmlConfirmationTherapist(),
       ],
       self::REMINDER_CLIENT => [
         'title'   => 'Booking — Rappel de rendez-vous (patient)',
         'subject' => 'Rappel : votre rendez-vous du {booking.date}',
         'html'    => self::htmlReminderClient(),
+      ],
+      self::VALIDATION_THERAPIST => [
+        'title'   => 'Booking — Séance à valider (intervenant·e)',
+        'subject' => 'À valider : séance du {booking.date}',
+        'html'    => self::htmlValidationTherapist(),
       ],
       self::CANCELLATION => [
         'title'   => 'Booking — Annulation de rendez-vous',
@@ -182,19 +188,19 @@ class TemplateService {
     return <<<'HTML'
 <p>Bonjour {contact.first_name},</p>
 
-<p>Your appointment is confirmed:</p>
+<p>Votre rendez-vous est confirmé :</p>
 
 <table cellpadding="6" style="border-collapse:collapse">
   <tr><td><strong>Type</strong></td><td>{booking.type}</td></tr>
   <tr><td><strong>Date</strong></td><td>{booking.date}</td></tr>
   <tr><td><strong>Heure</strong></td><td>{booking.time}</td></tr>
-  <tr><td><strong>Duration</strong></td><td>{booking.duration} minutes</td></tr>
+  <tr><td><strong>Durée</strong></td><td>{booking.duration} minutes</td></tr>
   <tr><td><strong>Lieu</strong></td><td>{booking.location}</td></tr>
 </table>
 
-<p>If you need to cancel or reschedule, please let us know as soon as possible.</p>
+<p>Si vous devez annuler ou déplacer ce rendez-vous, merci de nous prévenir dès que possible.</p>
 
-<p>See you soon,<br>The team</p>
+<p>À bientôt,<br>L'équipe du cabinet</p>
 HTML;
   }
 
@@ -202,13 +208,13 @@ HTML;
     return <<<'HTML'
 <p>Bonjour,</p>
 
-<p>A new appointment has been added to your calendar:</p>
+<p>Un nouveau rendez-vous a été enregistré dans votre agenda :</p>
 
 <table cellpadding="6" style="border-collapse:collapse">
   <tr><td><strong>Type</strong></td><td>{booking.type}</td></tr>
   <tr><td><strong>Date</strong></td><td>{booking.date}</td></tr>
   <tr><td><strong>Heure</strong></td><td>{booking.time}</td></tr>
-  <tr><td><strong>Duration</strong></td><td>{booking.duration} minutes</td></tr>
+  <tr><td><strong>Durée</strong></td><td>{booking.duration} minutes</td></tr>
   <tr><td><strong>Patient</strong></td><td>{booking.contact_name}</td></tr>
   <tr><td><strong>Notes</strong></td><td>{booking.notes}</td></tr>
 </table>
@@ -219,7 +225,7 @@ HTML;
     return <<<'HTML'
 <p>Bonjour,</p>
 
-<p>The following appointment has been <strong>cancelled</strong>:</p>
+<p>Le rendez-vous suivant a été <strong>annulé</strong> :</p>
 
 <table cellpadding="6" style="border-collapse:collapse">
   <tr><td><strong>Type</strong></td><td>{booking.type}</td></tr>
@@ -231,7 +237,24 @@ HTML;
 
 <p>{booking.cancel_reason}</p>
 
-<p>To book a new appointment, please do not hesitate to contact us.</p>
+<p>Pour reprendre rendez-vous, n'hésitez pas à nous contacter.</p>
+HTML;
+  }
+
+  private static function htmlValidationTherapist(): string {
+    return <<<'HTML'
+<p>Bonjour,</p>
+
+<p>La séance suivante a eu lieu mais n'a pas encore été validée :</p>
+
+<table cellpadding="6" style="border-collapse:collapse">
+  <tr><td><strong>Type</strong></td><td>{booking.type}</td></tr>
+  <tr><td><strong>Date</strong></td><td>{booking.date}</td></tr>
+  <tr><td><strong>Heure</strong></td><td>{booking.time}</td></tr>
+  <tr><td><strong>Patient</strong></td><td>{booking.contact_name}</td></tr>
+</table>
+
+<p>Merci de la marquer comme effectuée (✓), ou de l'annuler, dans <a href="{booking.agenda_url}">votre agenda</a> (vue « Historique »).</p>
 HTML;
   }
 
@@ -239,9 +262,9 @@ HTML;
     return <<<'HTML'
 <p>Bonjour {contact.first_name},</p>
 
-<p>Reminder: you have an appointment on <strong>{booking.date}</strong> at <strong>{booking.time}</strong> for {booking.type}.</p>
+<p>Petit rappel : vous avez rendez-vous <strong>{booking.date}</strong> à <strong>{booking.time}</strong> pour {booking.type}.</p>
 
-<p>See you soon,<br>The team</p>
+<p>À bientôt,<br>L'équipe du cabinet</p>
 HTML;
   }
 }

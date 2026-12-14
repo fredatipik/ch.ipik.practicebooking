@@ -14,8 +14,8 @@
     <author>Frédéric Hiltbrand — IPIK</author>
     <email>fred@ipik.ch</email>
   </maintainer>
-  <releaseDate>2026-11-15</releaseDate>
-  <version>0.6.1</version>
+  <releaseDate>2026-12-14</releaseDate>
+  <version>0.7.0</version>
   <develStage>beta</develStage>
   <compatibility>
     <ver>5.60</ver>

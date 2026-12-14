@@ -20,12 +20,12 @@ class TherapistAgenda extends \CRM_Core_Page {
     $therapist = Therapist::getByContactId($contactId);
 
     if (!$therapist) {
-      \CRM_Core_Error::statusBounce(ts('This contact is not a registered practitioner.'));
+      \CRM_Core_Error::statusBounce(ts('Ce contact n\'est pas un intervenant·e enregistré.'));
     }
     $therapistId = (int) $therapist['id'];
 
     Utils::setBreadCrumb([[
-      'title' => ts('Practitioners'),
+      'title' => ts('Intervenant·es'),
       'url'   => \CRM_Utils_System::url('civicrm/booking/therapists', 'reset=1'),
     ]]);
 
@@ -59,11 +59,16 @@ class TherapistAgenda extends \CRM_Core_Page {
     $this->assign('workdaysURL',    \CRM_Utils_System::url('civicrm/booking/workdays', [
       'therapist_id' => $therapistId, 'reset' => 1,
     ]));
+    // En mode « jours de travail », le calendrier est affiché directement.
+    $this->assign('wdEmbedded', TRUE);
+    if ($this->modeFor($therapist) === 'workdays') {
+      Workdays::assignCalendar($this, $therapist, 'civicrm/booking/therapist-agenda', ['cid' => $contactId]);
+    }
     $this->assign('invoiceAvailable', Utils::isSwissQRInvoiceActive());
     $this->assign('dayNames', [
-      0 => ts('Sunday'), 1 => ts('Monday'),   2 => ts('Tuesday'),
-      3 => ts('Wednesday'), 4 => ts('Thursday'),   5 => ts('Friday'),
-      6 => ts('Saturday'),
+      0 => ts('Dimanche'), 1 => ts('Lundi'),   2 => ts('Mardi'),
+      3 => ts('Mercredi'), 4 => ts('Jeudi'),   5 => ts('Vendredi'),
+      6 => ts('Samedi'),
     ]);
 
     \CRM_Core_Resources::singleton()->addStyleFile('ch.ipik.practicebooking', 'css/booking.css');
@@ -172,8 +177,8 @@ class TherapistAgenda extends \CRM_Core_Page {
    */
   private function formatDayFr(\DateTime $date): string {
     $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-    $mois  = ['', 'January', 'February', 'March', 'April', 'May', 'June',
-              'July', 'August', 'September', 'October', 'November', 'December'];
+    $mois  = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+              'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     return sprintf(
       '%s %d %s',
       $jours[(int) $date->format('w')],
@@ -186,8 +191,8 @@ class TherapistAgenda extends \CRM_Core_Page {
    * « Septembre 2026 »
    */
   private function formatMonthFr(\DateTime $date): string {
-    $mois = ['', 'January', 'February', 'March', 'April', 'May', 'June',
-             'July', 'August', 'September', 'October', 'November', 'December'];
+    $mois = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+             'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
     return $mois[(int) $date->format('n')] . ' ' . $date->format('Y');
   }
 }

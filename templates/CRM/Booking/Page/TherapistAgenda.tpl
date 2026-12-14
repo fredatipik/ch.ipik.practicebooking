@@ -4,6 +4,8 @@
 
 <div class="crm-container ipik-agenda">
 
+  <h2 class="ipik-agenda__name">{$therapist.display_name}</h2>
+
   {* ------------------------------------------------------------------ *}
   {* Rendez-vous                                                         *}
   {* ------------------------------------------------------------------ *}
@@ -105,7 +107,7 @@
       {ts}Aucune journée déclarée — aucun créneau ne sera proposé.{/ts}
     {/if}
   </p>
-  <a href="{$workdaysURL}" class="button">{ts}Ouvrir le calendrier des jours de travail{/ts}</a>
+  {include file="CRM/Booking/Page/WorkdaysCalendar.tpl"}
 
   {else}
 
@@ -177,6 +179,7 @@
 </div>
 
 <style>
+.ipik-agenda__name { margin:0 0 1rem; }
 .ipik-agenda__head { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
 .ipik-agenda__head h3 { margin:0; }
 .ipik-count { background:#e5e7eb; border-radius:10px; font-size:.75rem; padding:.1rem .5rem; margin-left:.4rem; vertical-align:middle; }

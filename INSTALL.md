@@ -236,7 +236,7 @@ An empty field keeps the supplied text, shown greyed out in the field.
 
 ### 12. Message templates
 
-Four templates are created automatically and can be edited under
+Five templates are created automatically and can be edited under
 **Administer → Communications → Message Templates**:
 
 | Template | Recipient |
@@ -245,11 +245,12 @@ Four templates are created automatically and can be edited under
 | New appointment | Practitioner |
 | Appointment reminder | Patient |
 | Appointment cancellation | Patient and practitioner |
+| Session to validate | Practitioner |
 
 Extension-specific tokens: `{booking.type}`, `{booking.date}`,
 `{booking.time}`, `{booking.duration}`, `{booking.therapist}`,
 `{booking.contact_name}`, `{booking.location}`, `{booking.location_address}`,
-`{booking.notes}`, `{booking.cancel_reason}`.
+`{booking.notes}`, `{booking.cancel_reason}`, `{booking.agenda_url}`.
 Standard CiviCRM tokens (`{contact.first_name}`…) work as well.
 
 Edit links are gathered under Booking → Settings.
@@ -272,6 +273,14 @@ Anyone can remove it from *Configure your dashboard* and add it back later.
 **Administer → System Settings → Scheduled Jobs → « Booking : rappels email »**
 
 Disabled by default. The delay is set in Settings.
+
+The same job also asks practitioners to validate past sessions: a few days
+after an appointment that is still *confirmed*, the practitioner receives one
+e-mail (template *Booking — Séance à valider*). The delay is set in Settings,
+0 disables it. Only sessions of the last 60 days are considered.
+
+Every e-mail sent by the extension is recorded as an *Email* activity on the
+recipient's record, so that a delivery can be traced afterwards.
 
 ## Privacy
 

@@ -22,6 +22,19 @@ class NotificationService {
   private const TPL_THERAPIST = TemplateService::CONFIRMATION_THERAPIST;
   private const TPL_REMINDER  = TemplateService::REMINDER_CLIENT;
   private const TPL_CANCEL    = TemplateService::CANCELLATION;
+  private const TPL_VALIDATE  = TemplateService::VALIDATION_THERAPIST;
+
+  /**
+   * Intitulés des activités « E-mail » : fixes, sans nom ni donnée du patient
+   * (le sujet d'une activité est visible de quiconque a accès aux activités).
+   */
+  private const ACTIVITY_LABELS = [
+    TemplateService::CONFIRMATION_CLIENT    => 'Rendez-vous : confirmation envoyée au patient',
+    TemplateService::CONFIRMATION_THERAPIST => 'Rendez-vous : nouveau rendez-vous signalé à l\'intervenant·e',
+    TemplateService::REMINDER_CLIENT        => 'Rendez-vous : rappel envoyé au patient',
+    TemplateService::CANCELLATION           => 'Rendez-vous : annulation notifiée',
+    TemplateService::VALIDATION_THERAPIST   => 'Rendez-vous : demande de validation à l\'intervenant·e',
+  ];
 
   /**
    * Envoyer les confirmations (patient + intervenant·e) après une réservation.
@@ -92,6 +105,27 @@ class NotificationService {
     );
   }
 
+  /**
+   * Demander à l'intervenant·e de valider une séance passée (appelé par le
+   * cron). Retourne TRUE si le serveur SMTP a accepté le message.
+   */
+  public function sendValidationReminder(array $appointment): bool {
+    $therapistId = (int) ($appointment['therapist_id'] ?? 0);
+    $email = Therapist::getEmail($therapistId);
+    if (!$email) return FALSE;
+
+    $therapist = Therapist::getById($therapistId);
+    $contactId = $therapist ? (int) $therapist['contact_id'] : 0;
+
+    return $this->sendTemplate(
+      self::TPL_VALIDATE,
+      $contactId,
+      $email,
+      $appointment['therapist_name'] ?? '',
+      $appointment
+    );
+  }
+
   // -------------------------------------------------------------------------
   // Envois
   // -------------------------------------------------------------------------
@@ -140,14 +174,15 @@ class NotificationService {
     string $toEmail,
     string $toName,
     array  $appointment
-  ): void {
+  ): bool {
+    $from = '';
     try {
       $tokens = $this->buildTokens($appointment);
       $body   = $this->renderTemplate($workflowName, $contactId, $tokens);
 
       if ($body === NULL) {
         Utils::logError('Modèle de message introuvable', ['workflow' => $workflowName]);
-        return;
+        return FALSE;
       }
 
       // CRM_Utils_Mail::send() reçoit son argument par référence :
@@ -172,7 +207,12 @@ class NotificationService {
           'from'     => $from,
           'to'       => $toEmail,
         ]);
+        $this->logEmailActivity($workflowName, $contactId, $toEmail, $from, $appointment, FALSE);
+        return FALSE;
       }
+
+      $this->logEmailActivity($workflowName, $contactId, $toEmail, $from, $appointment, TRUE);
+      return TRUE;
     }
     catch (\Throwable $e) {
       Utils::logError('Envoi email échoué', [
@@ -180,6 +220,52 @@ class NotificationService {
         'to'       => $toEmail,
         'error'    => $e->getMessage(),
       ]);
+      $this->logEmailActivity($workflowName, $contactId, $toEmail, $from, $appointment, FALSE);
+      return FALSE;
+    }
+  }
+
+  /**
+   * Laisser une trace de l'envoi parmi les activités du destinataire.
+   *
+   * Le sujet est fixe et ne contient aucune donnée personnelle ; le détail
+   * (adresses, numéro de rendez-vous) ne figure que dans le corps de
+   * l'activité. Désactivable avec le même réglage que les activités de
+   * rendez-vous. Ne doit jamais empêcher ni retarder un envoi.
+   */
+  private function logEmailActivity(
+    string $workflowName,
+    int    $contactId,
+    string $toEmail,
+    string $from,
+    array  $appointment,
+    bool   $sent
+  ): void {
+    if (!$contactId) return;
+    if ((string) Utils::getSetting('create_activities', '1') !== '1') return;
+
+    try {
+      $label = self::ACTIVITY_LABELS[$workflowName] ?? 'Rendez-vous : e-mail';
+      $apptId = (int) ($appointment['id'] ?? 0);
+
+      \civicrm_api3('Activity', 'create', [
+        'activity_type_id'   => 'Email',
+        'subject'            => ($sent ? '' : 'Échec d\'envoi — ') . $label,
+        'activity_date_time' => date('Y-m-d H:i:s'),
+        'status_id'          => $sent ? 'Completed' : 'Cancelled',
+        'source_contact_id'  => \CRM_Core_Session::getLoggedInContactID() ?: $contactId,
+        'target_id'          => $contactId,
+        'details'            => sprintf(
+          '%s<br>De : %s<br>À : %s%s',
+          $sent ? 'E-mail envoyé.' : 'Le serveur SMTP a refusé le message.',
+          htmlspecialchars($from, ENT_QUOTES, 'UTF-8'),
+          htmlspecialchars($toEmail, ENT_QUOTES, 'UTF-8'),
+          $apptId ? '<br>Rendez-vous n° ' . $apptId : ''
+        ),
+      ]);
+    }
+    catch (\Throwable $e) {
+      Utils::logError('Activité « E-mail » non créée', ['error' => $e->getMessage()]);
     }
   }
 
@@ -258,6 +344,11 @@ class NotificationService {
       'booking.notes'        => $appointment['notes'] ?? '',
       'booking.location'     => $appointment['location_name'] ?? '',
       'booking.location_address' => $appointment['location_address'] ?? '',
+      'booking.agenda_url'   => !empty($appointment['therapist_contact_id'])
+        ? \CRM_Utils_System::url('civicrm/booking/therapist-agenda', [
+            'cid' => (int) $appointment['therapist_contact_id'], 'past' => 1, 'reset' => 1,
+          ], TRUE, NULL, FALSE)
+        : '',
       'booking.cancel_reason'=> !empty($appointment['cancel_reason'])
         ? 'Motif : ' . $appointment['cancel_reason']
         : '',
@@ -296,6 +387,12 @@ class NotificationService {
       $html = "<p>Un nouveau rendez-vous a été enregistré :</p>"
             . "<ul><li>{$type}</li><li>{$date} à {$time}</li>"
             . "<li>Patient : " . ($tokens['booking.contact_name'] ?? '') . "</li></ul>";
+    }
+    elseif ($workflowName === self::TPL_VALIDATE) {
+      $subject = "À valider : séance du {$date}";
+      $html = "<p>La séance <strong>{$type}</strong> du <strong>{$date}</strong> à "
+            . "<strong>{$time}</strong> n'a pas encore été validée. Merci de la marquer "
+            . "comme effectuée (ou de l'annuler) dans votre agenda.</p>";
     }
     elseif ($workflowName === self::TPL_REMINDER) {
       $subject = "Rappel : votre rendez-vous du {$date}";

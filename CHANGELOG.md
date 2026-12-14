@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.7.0 — 2026-12-14
+
+### Added
+
+- **Sent e-mails leave a trace.** Every e-mail sent by the extension
+  (confirmation, new-appointment notice, reminder, cancellation) is recorded
+  as an *Email* activity on the recipient's record, with sender, recipient and
+  appointment number. A refused message is recorded too, marked as failed. The
+  subject is a fixed wording that never contains a name. Disabled together with
+  *Create a CiviCRM activity for each appointment* in Settings.
+- **Reminder to validate sessions.** A few days after an appointment that is
+  still *confirmed* (the ✓ *session done* button not used), the practitioner
+  receives an e-mail asking to validate or cancel it. One reminder per
+  appointment, only for sessions of the last 60 days. Delay in Settings
+  (default 3 days, 0 to disable); runs with the existing
+  *Booking : rappels email* scheduled job. New message template *Booking —
+  Séance à valider*, with the token `{booking.agenda_url}`.
+
+### Changed
+
+- Practitioner agenda: shows the practitioner's name, and in *declared working
+  days* mode displays the working-days calendar directly instead of a button
+  leading to it.
+
+### Fixed
+
+- Working-days calendar: the room selector now starts on the practitioner's
+  usual room (it used to pick the first room of the list), and the room and
+  hours chosen are kept when moving to the previous or next six months.
+
 ## 0.6.1 — 2026-11-15
 
 ### Fixed

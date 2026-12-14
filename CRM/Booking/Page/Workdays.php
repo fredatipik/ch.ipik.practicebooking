@@ -19,55 +19,83 @@ class Workdays extends \CRM_Core_Page {
 
   public function run(): void {
     \CRM_Core_Permission::check('access booking')
-      || \CRM_Core_Error::statusBounce(ts('Access denied.'));
+      || \CRM_Core_Error::statusBounce(ts('Accès refusé.'));
 
     $therapistId = (int) \CRM_Utils_Request::retrieve('therapist_id', 'Positive', $this, TRUE);
     $therapist   = Therapist::getById($therapistId);
     if (!$therapist) {
-      \CRM_Core_Error::statusBounce(ts('Practitioner not found.'));
+      \CRM_Core_Error::statusBounce(ts('Intervenant·e introuvable.'));
     }
 
-    $contactId = (int) $therapist['contact_id'];
-
     \CRM_Utils_System::setTitle(
-      ts('Working days — %1', [1 => $therapist['display_name']])
+      ts('Jours de travail — %1', [1 => $therapist['display_name']])
     );
     Utils::setBreadCrumb([[
-      'title' => ts('Practitioners'),
+      'title' => ts('Intervenant·es'),
       'url'   => \CRM_Utils_System::url('civicrm/booking/therapists', 'reset=1'),
     ]]);
 
+    self::assignCalendar($this, $therapist, 'civicrm/booking/workdays', [
+      'therapist_id' => $therapistId,
+    ]);
+
+    parent::run();
+  }
+
+  /**
+   * Préparer les variables du calendrier. Utilisé par cette page et par la
+   * page Agenda, qui l'affiche directement.
+   *
+   * @param string $route        Route sur laquelle pointent « six mois avant/après ».
+   * @param array  $routeParams  Paramètres à conserver dans ces liens.
+   */
+  public static function assignCalendar(\CRM_Core_Page $page, array $therapist, string $route, array $routeParams): void {
+    $therapistId = (int) $therapist['id'];
+    $contactId   = (int) $therapist['contact_id'];
+
     // Point de départ : premier jour du mois demandé, ou du mois courant
-    $offset = (int) \CRM_Utils_Request::retrieve('offset', 'Integer', $this, FALSE, 0);
+    $offset = (int) \CRM_Utils_Request::retrieve('offset', 'Integer', $page, FALSE, 0);
     $start  = (new \DateTime('first day of this month'))
       ->modify(sprintf('%+d months', $offset * self::MONTHS_SHOWN));
     $end    = (clone $start)->modify('+' . self::MONTHS_SHOWN . ' months')->modify('-1 day');
 
     $workdays = Workday::getRange($therapistId, $start->format('Y-m-d'), $end->format('Y-m-d'));
 
-    $this->assign('therapist',  $therapist);
-    $this->assign('contactId',  $contactId);
-    $this->assign('months',     $this->buildMonths($start, $workdays));
-    $this->assign('locations',  Location::getAll());
-    $this->assign('workdays',   $workdays);
-    $this->assign('defaults', [
-      'start' => Utils::getSetting('default_start_time', '09:00'),
-      'end'   => Utils::getSetting('default_end_time', '17:00'),
+    $page->assign('therapist',  $therapist);
+    $page->assign('contactId',  $contactId);
+    $page->assign('wdMonths',   self::buildMonths($start, $workdays));
+    $page->assign('wdLocations', Location::getAll());
+    $page->assign('workdays',   $workdays);
+
+    // Réglages du panneau : repris de l'URL quand on change de période, sinon
+    // valeurs par défaut (local habituel de l'intervenant·e).
+    $timeOk = static fn($v) => is_string($v) && preg_match('/^\d{2}:\d{2}$/', $v);
+    $reqStart = $_GET['wd_start'] ?? NULL;
+    $reqEnd   = $_GET['wd_end'] ?? NULL;
+    $knownLocations = array_map(static fn($l) => (string) $l['id'], Location::getAll());
+    if (isset($_GET['wd_location']) && ($_GET['wd_location'] === '' || in_array((string) $_GET['wd_location'], $knownLocations, TRUE))) {
+      $selectedLocation = (string) $_GET['wd_location'];
+    }
+    else {
+      $selectedLocation = !empty($therapist['default_location_id']) ? (string) $therapist['default_location_id'] : '';
+    }
+    $page->assign('selectedLocation', $selectedLocation);
+    $page->assign('wdDefaults', [
+      'start' => $timeOk($reqStart) ? $reqStart : Utils::getSetting('default_start_time', '09:00'),
+      'end'   => $timeOk($reqEnd) ? $reqEnd : Utils::getSetting('default_end_time', '17:00'),
     ]);
 
-    $this->assign('prevURL', \CRM_Utils_System::url('civicrm/booking/workdays', [
-      'therapist_id' => $therapistId, 'offset' => $offset - 1, 'reset' => 1,
-    ]));
-    $this->assign('nextURL', \CRM_Utils_System::url('civicrm/booking/workdays', [
-      'therapist_id' => $therapistId, 'offset' => $offset + 1, 'reset' => 1,
-    ]));
-    $this->assign('saveURL', \CRM_Utils_System::url('civicrm/booking/workdays/save'));
-    $this->assign('agendaURL', \CRM_Utils_System::url('civicrm/booking/therapist-agenda', [
+    $page->assign('prevURL', \CRM_Utils_System::url($route, [
+      'offset' => $offset - 1, 'reset' => 1,
+    ] + $routeParams));
+    $page->assign('nextURL', \CRM_Utils_System::url($route, [
+      'offset' => $offset + 1, 'reset' => 1,
+    ] + $routeParams));
+    $page->assign('saveURL', \CRM_Utils_System::url('civicrm/booking/workdays/save'));
+    $page->assign('agendaURL', \CRM_Utils_System::url('civicrm/booking/therapist-agenda', [
       'cid' => $contactId, 'reset' => 1,
     ]));
-    $this->assign('periodLabel', $this->formatPeriod($start, $end));
-
-    parent::run();
+    $page->assign('periodLabel', self::formatPeriod($start, $end));
   }
 
   // -------------------------------------------------------------------------
@@ -75,9 +103,9 @@ class Workdays extends \CRM_Core_Page {
   /**
    * Construire la grille des six mois affichés.
    */
-  private function buildMonths(\DateTime $start, array $workdays): array {
-    $monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June',
-                   'July', 'August', 'September', 'October', 'November', 'December'];
+  private static function buildMonths(\DateTime $start, array $workdays): array {
+    $monthNames = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+                   'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
     $today  = date('Y-m-d');
     $months = [];
 
@@ -114,9 +142,9 @@ class Workdays extends \CRM_Core_Page {
     return $months;
   }
 
-  private function formatPeriod(\DateTime $start, \DateTime $end): string {
-    $names = ['', 'January', 'February', 'March', 'April', 'May', 'June',
-              'July', 'August', 'September', 'October', 'November', 'December'];
+  private static function formatPeriod(\DateTime $start, \DateTime $end): string {
+    $names = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+              'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     return sprintf(
       '%s %s – %s %s',
       $names[(int) $start->format('n')], $start->format('Y'),

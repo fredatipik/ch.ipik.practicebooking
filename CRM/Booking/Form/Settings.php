@@ -43,6 +43,8 @@ class Settings extends \CRM_Core_Form {
     $this->addRule('slot_interval_minutes', ts('Entier positif requis.'), 'positiveInteger');
     $this->add('text', 'reminder_hours_before', ts('Rappel email (heures avant le RDV)'), ['size' => 4], TRUE);
     $this->addRule('reminder_hours_before', ts('Entier positif requis.'), 'positiveInteger');
+    $this->add('text', 'validation_reminder_days', ts('Rappel de validation (jours après la séance)'), ['size' => 4], TRUE);
+    $this->addRule('validation_reminder_days', ts('Entier requis (0 pour désactiver).'), 'integer');
 
     // ---- Textes du formulaire public ----
     foreach (MessageService::definitions() as $key => $def) {
@@ -109,6 +111,7 @@ class Settings extends \CRM_Core_Form {
       'therapist_selector'             => Utils::getSetting('therapist_selector', 'round_robin'),
       'slot_interval_minutes'          => Utils::getSetting('slot_interval_minutes', 15),
       'reminder_hours_before'          => Utils::getSetting('reminder_hours_before', 24),
+      'validation_reminder_days'       => Utils::getSetting('validation_reminder_days', 3),
       'from_email'                     => $fromChoice,
       'caldav_user'                    => Utils::getSetting('caldav_user', ''),
       'caldav_password'                => '', // jamais pré-rempli
@@ -127,6 +130,7 @@ class Settings extends \CRM_Core_Form {
       'therapist_selector',
       'slot_interval_minutes',
       'reminder_hours_before',
+      'validation_reminder_days',
       'from_email',
       'caldav_user',
       'contribution_financial_type_id',

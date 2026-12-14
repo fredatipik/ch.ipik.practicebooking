@@ -58,6 +58,14 @@
     </div>
     <div class="clear"></div>
   </div>
+  <div class="crm-section">
+    <div class="label">{$form.validation_reminder_days.label}</div>
+    <div class="content">
+      {$form.validation_reminder_days.html}
+      <span class="description">{ts}E-mail à l'intervenant·e lorsqu'une séance passée n'a pas été validée (✓). Un seul rappel par rendez-vous ; 0 pour désactiver. Même job planifié.{/ts}</span>
+    </div>
+    <div class="clear"></div>
+  </div>
 
   {* ---- Facturation ---- *}
   <h4 class="ipik-h4">{ts}Facturation{/ts}</h4>
@@ -155,7 +163,7 @@
       <strong>{$orphanCount}</strong>
       {ts}événement(s) de rendez-vous annulés subsistent dans les agendas et bloquent des créneaux.{/ts}
       <a href="{$cleanupURL}" class="button" style="margin-left:.6rem"
-         onclick="return confirm('{ts}Remove these events from calendars?{/ts}')">{ts}Nettoyer{/ts}</a>
+         onclick="return confirm('{ts}Retirer ces événements des agendas ?{/ts}')">{ts}Nettoyer{/ts}</a>
     </div>
   {/if}
 
